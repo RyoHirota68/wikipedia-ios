@@ -1,21 +1,133 @@
 name: xcmutate operator measurement (489)
+# Runs xcmutate 0.22.0 with its default operators on production diffs of this app, one job per diff, for
+# RyoHirota68/xcmutate#489. The app is checked out at each diff's head; nothing here changes the default branch.
 on:
   push:
     branches: [xcmutate-489]
 permissions:
   contents: read
 jobs:
-  probe:
+  measure:
     if: github.repository == 'RyoHirota68/wikipedia-ios'
+    runs-on: macos-26
+    timeout-minutes: 355
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
-        runner: [macos-latest, macos-26]
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 10
+        include:
+          - id: "wiki-40d41b4896"
+            purpose: "selection"
+            unit: "WMFComponents"
+            base: "08b40ef031ee98a1367ab1058a7790057622ebeb"
+            head: "40d41b4896f4089e21c449b5196de3a7c713b5c7"
+            args: "--package WMFComponents --scheme WMFComponents --destination \"id=$UDID\""
+            exclusions: ""
+          - id: "wiki-b3d7b826b7"
+            purpose: "selection"
+            unit: "WMFData"
+            base: "dfec36ca8bb4656dffb16ec4ab781987478d087a"
+            head: "b3d7b826b7c320c570f58e223fed645afd9f265b"
+            args: "--package WMFData --scheme WMFData --destination \"id=$UDID\""
+            exclusions: ""
+          - id: "wiki-e4cec3102b"
+            purpose: "validation"
+            unit: "WMFComponents"
+            base: "5210c42d0b7134dbe27d28cb3556b014a8a0526e"
+            head: "e4cec3102be97d22f3416ba02ddbaa794a650f87"
+            args: "--package WMFComponents --scheme WMFComponents --destination \"id=$UDID\""
+            exclusions: ""
+          - id: "wiki-0601e8979b"
+            purpose: "selection"
+            unit: "app"
+            base: "83700de62bd53915629afd7740862d922ad2330d"
+            head: "0601e8979b4c87119e2abb476df89c80af102459"
+            args: "--project Wikipedia.xcodeproj --scheme Wikipedia --destination \"id=$UDID\" --build-arg CODE_SIGNING_ALLOWED=NO"
+            exclusions: "the tests the scheme's test plan skips"
+          - id: "wiki-38111a96b1"
+            purpose: "selection"
+            unit: "app"
+            base: "c0ec14301b6fa6ddfccb9a9da918bdb62ed93902"
+            head: "38111a96b14daac916b606f83c3418ac1776f744"
+            args: "--project Wikipedia.xcodeproj --scheme Wikipedia --destination \"id=$UDID\" --build-arg CODE_SIGNING_ALLOWED=NO"
+            exclusions: "the tests the scheme's test plan skips"
+          - id: "wiki-256b58f724"
+            purpose: "validation"
+            unit: "app"
+            base: "11a763dea0c88c140ff8888772aa87ce6fa00c40"
+            head: "256b58f7241d9138237aaaa4f6d8730452f917de"
+            args: "--project Wikipedia.xcodeproj --scheme Wikipedia --destination \"id=$UDID\" --build-arg CODE_SIGNING_ALLOWED=NO"
+            exclusions: "the tests the scheme's test plan skips"
+          - id: "wiki-b6bfc4fe2a"
+            purpose: "selection"
+            unit: "app"
+            base: "2649d997c77a2d504fa58a4a18319b1c7368065f"
+            head: "b6bfc4fe2a3460f5f84a3a68214f4b1cef33cf42"
+            args: "--project Wikipedia.xcodeproj --scheme Wikipedia --destination \"id=$UDID\" --build-arg CODE_SIGNING_ALLOWED=NO"
+            exclusions: "the tests the scheme's test plan skips"
+          - id: "wiki-97906adb49"
+            purpose: "selection"
+            unit: "app"
+            base: "df020d635823cb199d83260c90b608e27432989f"
+            head: "97906adb495b507fada68871403a48434b74d41d"
+            args: "--project Wikipedia.xcodeproj --scheme Wikipedia --destination \"id=$UDID\" --build-arg CODE_SIGNING_ALLOWED=NO"
+            exclusions: "the tests the scheme's test plan skips"
+          - id: "wiki-7547e7d542"
+            purpose: "validation"
+            unit: "app"
+            base: "0b9980f19f5307f82d072298c3624e568bc1c6be"
+            head: "7547e7d5424afc69133363be1bb183cba1ba072c"
+            args: "--project Wikipedia.xcodeproj --scheme Wikipedia --destination \"id=$UDID\" --build-arg CODE_SIGNING_ALLOWED=NO"
+            exclusions: "the tests the scheme's test plan skips"
+    defaults:
+      run:
+        shell: bash
+    env:
+      XCMUTATE_VERSION: "0.22.0"
+      XCODE_VERSION: "27"
+      SETTINGS: "--select-tests reach --time-limit 320m"
     steps:
-      - run: |
-          sw_vers; sysctl -n hw.ncpu hw.memsize
-          ls -d /Applications/Xcode*
-          xcodebuild -version
-          xcrun simctl list runtimes
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ matrix.head }}
+          fetch-depth: 2
+          submodules: recursive
+          persist-credentials: false
+      - name: Select Xcode and install xcmutate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_"$XCODE_VERSION"*.app | sort -V | tail -1)/Contents/Developer"
+          gh release download "v$XCMUTATE_VERSION" -R RyoHirota68/xcmutate -p '*macos-universal.tar.gz' -D "$RUNNER_TEMP"
+          tar xzf "$RUNNER_TEMP/xcmutate-$XCMUTATE_VERSION-macos-universal.tar.gz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/xcmutate-$XCMUTATE_VERSION-macos-universal" >> "$GITHUB_PATH"
+          mkdir -p "$RUNNER_TEMP/out"
+          test "$(git rev-parse HEAD^1)" = "${{ matrix.base }}"
+      - name: Create a simulator
+        run: |
+          runtime=$(xcrun simctl list runtimes -j | /usr/bin/python3 -c 'import json,sys; r=[x for x in json.load(sys.stdin)["runtimes"] if x["platform"]=="iOS" and x["isAvailable"]]; print(r[-1]["identifier"])')
+          udid=$(xcrun simctl create xcmutate-489 "iPhone 17" "$runtime")
+          xcrun simctl boot "$udid"
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+          { echo "runner: $ImageOS $ImageVersion, $(sysctl -n hw.ncpu) cores"; xcodebuild -version; echo "runtime: $runtime"; xcmutate --version; } | tee "$RUNNER_TEMP/out/env.txt"
+      - name: Run xcmutate on the diff
+        env:
+          ARGS: ${{ matrix.args }}
+        run: |
+          true
+          start=$(date +%s)
+          set +e
+          eval "xcmutate run --since ${{ matrix.base }} $SETTINGS --work-dir $RUNNER_TEMP/work --report json:$RUNNER_TEMP/out/report.json --report markdown:$RUNNER_TEMP/out/report.md $ARGS" > "$RUNNER_TEMP/out/run.log" 2>&1
+          status=$?
+          set -e
+          echo "exit $status after $(( $(date +%s) - start )) s" | tee "$RUNNER_TEMP/out/exit.txt"
+          tail -40 "$RUNNER_TEMP/out/run.log"
+          cp "$RUNNER_TEMP/work/journal/observations.jsonl" "$RUNNER_TEMP/out/journal.jsonl" || true
+          printf '%s\t' "${{ matrix.id }}" "Wikipedia" "${{ matrix.head }}" "${{ matrix.purpose }}" "https://github.com/RyoHirota68/wikipedia-ios.git" "${{ matrix.base }}" "${{ matrix.head }}" "$XCMUTATE_VERSION" "$SETTINGS $ARGS" > "$RUNNER_TEMP/out/run.tsv"
+          printf '%s\n' "${{ matrix.exclusions }}" >> "$RUNNER_TEMP/out/run.tsv"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: ${{ matrix.id }}
+          path: ${{ runner.temp }}/out
+
