@@ -1,0 +1,21 @@
+name: xcmutate operator measurement (489)
+on:
+  push:
+    branches: [xcmutate-489]
+permissions:
+  contents: read
+jobs:
+  probe:
+    if: github.repository == 'RyoHirota68/wikipedia-ios'
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-latest, macos-26]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - run: |
+          sw_vers; sysctl -n hw.ncpu hw.memsize
+          ls -d /Applications/Xcode*
+          xcodebuild -version
+          xcrun simctl list runtimes
