@@ -9,7 +9,7 @@ permissions:
 jobs:
   measure:
     if: github.repository == 'RyoHirota68/wikipedia-ios'
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 355
     strategy:
       fail-fast: false
@@ -84,7 +84,7 @@ jobs:
         shell: bash
     env:
       XCMUTATE_VERSION: "0.22.0"
-      XCODE_VERSION: "27"
+      XCODE_VERSION: "27.1"
       SETTINGS: "--select-tests reach --time-limit 320m"
     steps:
       - uses: actions/checkout@v5
