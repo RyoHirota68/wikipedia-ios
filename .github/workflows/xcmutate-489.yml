@@ -105,19 +105,13 @@ jobs:
           test "$(git rev-parse HEAD^1)" = "${{ matrix.base }}"
       - name: Create a simulator
         run: |
-          sdk=$(xcrun --sdk iphonesimulator --show-sdk-version)
-          read -r runtime device < <(xcrun simctl list runtimes -j | /usr/bin/python3 -c '
-          import json, sys
-          sdk = sys.argv[1]
-          rs = [r for r in json.load(sys.stdin)["runtimes"] if r["platform"] == "iOS" and r["isAvailable"]]
-          same = [r for r in rs if r["version"].startswith(sdk)]
-          r = (same or rs)[-1]
-          phones = [d["identifier"] for d in r.get("supportedDeviceTypes", []) if d.get("productFamily") == "iPhone"]
-          print(r["identifier"], phones[-1])
-          ' "$sdk")
-          echo "sdk $sdk, runtime $runtime, device $device"
+          # The project's own unit test workflow uses iPhone 17 on iOS 27.0 with Xcode 27.1; the same here.
+          runtime=com.apple.CoreSimulator.SimRuntime.iOS-27-0
+          device="iPhone 17"
+          xcrun simctl list runtimes | grep -F "$runtime" || { xcrun simctl list runtimes; exit 1; }
           udid=$(xcrun simctl create xcmutate-489 "$device" "$runtime")
           xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
           echo "UDID=$udid" >> "$GITHUB_ENV"
           { echo "runner: $ImageOS $ImageVersion, $(sysctl -n hw.ncpu) cores"; xcodebuild -version; echo "runtime: $runtime"; xcmutate --version; } | tee "$RUNNER_TEMP/out/env.txt"
       - name: Run xcmutate on the diff
@@ -133,6 +127,7 @@ jobs:
           echo "exit $status after $(( $(date +%s) - start )) s" | tee "$RUNNER_TEMP/out/exit.txt"
           tail -40 "$RUNNER_TEMP/out/run.log"
           cp "$RUNNER_TEMP/work/journal/observations.jsonl" "$RUNNER_TEMP/out/journal.jsonl" || true
+          cp -R "$RUNNER_TEMP/work/logs" "$RUNNER_TEMP/out/logs" || true
           printf '%s\t' "${{ matrix.id }}" "Wikipedia" "${{ matrix.head }}" "${{ matrix.purpose }}" "https://github.com/RyoHirota68/wikipedia-ios.git" "${{ matrix.base }}" "${{ matrix.head }}" "$XCMUTATE_VERSION" "$SETTINGS $ARGS" > "$RUNNER_TEMP/out/run.tsv"
           printf '%s\n' "${{ matrix.exclusions }}" >> "$RUNNER_TEMP/out/run.tsv"
       - uses: actions/upload-artifact@v6
