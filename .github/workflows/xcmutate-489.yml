@@ -105,8 +105,18 @@ jobs:
           test "$(git rev-parse HEAD^1)" = "${{ matrix.base }}"
       - name: Create a simulator
         run: |
-          runtime=$(xcrun simctl list runtimes -j | /usr/bin/python3 -c 'import json,sys; r=[x for x in json.load(sys.stdin)["runtimes"] if x["platform"]=="iOS" and x["isAvailable"]]; print(r[-1]["identifier"])')
-          udid=$(xcrun simctl create xcmutate-489 "iPhone 17" "$runtime")
+          sdk=$(xcrun --sdk iphonesimulator --show-sdk-version)
+          read -r runtime device < <(xcrun simctl list runtimes -j | /usr/bin/python3 -c '
+          import json, sys
+          sdk = sys.argv[1]
+          rs = [r for r in json.load(sys.stdin)["runtimes"] if r["platform"] == "iOS" and r["isAvailable"]]
+          same = [r for r in rs if r["version"].startswith(sdk)]
+          r = (same or rs)[-1]
+          phones = [d["identifier"] for d in r.get("supportedDeviceTypes", []) if d.get("productFamily") == "iPhone"]
+          print(r["identifier"], phones[-1])
+          ' "$sdk")
+          echo "sdk $sdk, runtime $runtime, device $device"
+          udid=$(xcrun simctl create xcmutate-489 "$device" "$runtime")
           xcrun simctl boot "$udid"
           echo "UDID=$udid" >> "$GITHUB_ENV"
           { echo "runner: $ImageOS $ImageVersion, $(sysctl -n hw.ncpu) cores"; xcodebuild -version; echo "runtime: $runtime"; xcmutate --version; } | tee "$RUNNER_TEMP/out/env.txt"
