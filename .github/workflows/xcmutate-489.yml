@@ -1,5 +1,5 @@
 name: xcmutate operator measurement (489)
-# Runs xcmutate 0.22.0 with its default operators on production diffs of this app, one job per diff, for
+# Runs xcmutate 0.23.0 with its default operators on production diffs of this app, one job per diff, for
 # RyoHirota68/xcmutate#489. The app is checked out at each diff's head; nothing here changes the default branch.
 on:
   push:
@@ -83,7 +83,7 @@ jobs:
       run:
         shell: bash
     env:
-      XCMUTATE_VERSION: "0.22.0"
+      XCMUTATE_VERSION: "0.23.0"
       XCODE_VERSION: "27.1"
       SETTINGS: "--select-tests reach --time-limit 320m"
     steps:
