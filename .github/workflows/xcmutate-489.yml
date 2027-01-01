@@ -110,8 +110,8 @@ jobs:
           device="iPhone 17"
           xcrun simctl list runtimes | grep -F "$runtime" || { xcrun simctl list runtimes; exit 1; }
           udid=$(xcrun simctl create xcmutate-489 "$device" "$runtime")
-          xcrun simctl boot "$udid"
-          xcrun simctl bootstatus "$udid" -b
+          # Not booted here: the project's workflow builds before it boots the simulator, since a just-booted
+          # simulator loads the runner for minutes. The first test run boots it.
           echo "UDID=$udid" >> "$GITHUB_ENV"
           { echo "runner: $ImageOS $ImageVersion, $(sysctl -n hw.ncpu) cores"; xcodebuild -version; echo "runtime: $runtime"; xcmutate --version; } | tee "$RUNNER_TEMP/out/env.txt"
       - name: Run xcmutate on the diff
