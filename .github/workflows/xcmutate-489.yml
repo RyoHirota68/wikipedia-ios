@@ -4,6 +4,7 @@ name: xcmutate operator measurement (489)
 on:
   push:
     branches: [xcmutate-489]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
